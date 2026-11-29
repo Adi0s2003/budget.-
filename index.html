@@ -25,6 +25,14 @@
   .pager { display:flex; width:200%; transition:transform .35s ease; align-items:flex-start; }
   .page { width:50%; padding:0 1px; }
 
+  /* Month / day navigator */
+  .mnav { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--card); border-radius:14px; padding:6px; margin-bottom:14px; }
+  .mnav button { border:none; background:var(--track); color:var(--blue); width:40px; height:40px; border-radius:10px; font-size:20px; font-weight:700; cursor:pointer; flex:none; }
+  .mnav button:disabled { opacity:.3; }
+  .mnav .lbl { flex:1; text-align:center; font-weight:700; font-size:16px; cursor:pointer; }
+  .mnav .hint { display:block; font-size:11px; font-weight:600; color:var(--orange); }
+  .mnav.past { box-shadow:inset 0 0 0 2px var(--orange); }
+
   .tabs { display:flex; background:var(--track); border-radius:10px; padding:3px; margin-bottom:14px; }
   .tabs button { flex:1; border:none; background:none; padding:8px; font-size:14px; font-weight:600; color:var(--text); border-radius:8px; cursor:pointer; }
   .tabs button.on { background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.15); }
@@ -54,6 +62,8 @@
   .srow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--track); font-size:15px; }
   .srow:last-child { border-bottom:none; }
   .srow.sum { font-weight:700; }
+  .srow.tap { cursor:pointer; }
+  .srow .go { color:var(--muted); margin-left:6px; }
   .small { color:var(--muted); font-size:12px; }
   .pos { color:var(--green); font-weight:600; }
   .neg { color:var(--red); font-weight:600; }
@@ -78,6 +88,7 @@
   .inrow input { flex:1; min-width:0; font-size:22px; font-weight:600; padding:12px; border-radius:12px; border:1px solid var(--track); background:var(--bg); color:var(--text); }
   .inrow .max { border:none; border-radius:12px; padding:0 18px; font-weight:700; background:var(--track); color:var(--blue); font-size:15px; cursor:pointer; }
   .notein { width:100%; font-size:16px; padding:12px; border-radius:12px; border:1px solid var(--track); background:var(--bg); color:var(--text); margin-top:8px; }
+  .flabel { font-size:12px; color:var(--muted); margin:10px 0 -4px 2px; }
   .btns { display:flex; gap:8px; margin-top:12px; }
   .btns button { flex:1; border:none; border-radius:12px; padding:13px; font-size:16px; font-weight:600; cursor:pointer; }
   .save { background:var(--blue); color:#fff; }
@@ -87,15 +98,10 @@
   .foot button { border:none; background:none; color:var(--blue); font-size:14px; padding:8px; cursor:pointer; }
   .foot .recapBtn { background:var(--card); border-radius:20px; padding:10px 16px; font-weight:700; }
 
-  /* Monthly recap screen */
   .recap { position:fixed; inset:0; background:var(--bg); z-index:20; overflow-y:auto; display:none; -webkit-overflow-scrolling:touch; }
   .recap.show { display:block; animation:fade .2s ease; }
   @keyframes fade { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
   .recap .inner { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 30px); }
-  .mnav { display:flex; align-items:center; justify-content:space-between; background:var(--card); border-radius:14px; padding:6px; margin-bottom:14px; }
-  .mnav button { border:none; background:var(--track); color:var(--blue); width:40px; height:40px; border-radius:10px; font-size:20px; font-weight:700; cursor:pointer; }
-  .mnav button:disabled { opacity:.3; }
-  .mnav div { font-weight:700; font-size:17px; }
   .rc-hero { background:linear-gradient(135deg, #34c759, #30b0c7); color:#fff; }
   .rc-hero.bad { background:linear-gradient(135deg, #ff3b30, #ff9500); }
   .rc-hero .total-label, .rc-hero .sub { color:rgba(255,255,255,.85); }
@@ -120,13 +126,18 @@
 
     <!-- ===== WEEKDAY PAGE ===== -->
     <div class="page">
+      <div class="mnav" id="dNav">
+        <button id="dPrev">‹</button>
+        <div class="lbl" id="dLabel"></div>
+        <button id="dNext">›</button>
+      </div>
       <div class="tabs">
-        <button data-p="day" class="on">Today</button>
-        <button data-p="week">This week</button>
-        <button data-p="month">This month</button>
+        <button data-p="day" class="on">Day</button>
+        <button data-p="week">Week</button>
+        <button data-p="month">Month</button>
       </div>
       <section class="card">
-        <div class="total-label" id="totalLabel">Remaining today</div>
+        <div class="total-label" id="totalLabel"></div>
         <div class="total" id="total"></div>
         <div class="hbar"><div id="totalFill"></div></div>
         <div class="sub" id="totalSub"></div>
@@ -146,12 +157,13 @@
       </section>
       <button class="bigbtn" id="wAddBtn">+ Add weekend expense</button>
       <section class="card">
-        <h2>Weekend expenses</h2>
+        <h2>Weekend expenses this week</h2>
         <ul id="wList"></ul>
       </section>
       <section class="card">
-        <h2>Saved this week</h2>
+        <h2>This weekend's budget</h2>
         <div id="wSavings"></div>
+        <div class="small" style="margin-top:8px">Tap a day to view or fix it.</div>
       </section>
     </div>
 
@@ -172,7 +184,7 @@
     </div>
     <div class="mnav">
       <button id="rPrev">‹</button>
-      <div id="rMonthLabel"></div>
+      <div class="lbl" id="rMonthLabel"></div>
       <button id="rNext">›</button>
     </div>
     <div id="rBody"></div>
@@ -192,7 +204,7 @@
       <button class="cancel" id="sCancel">Cancel</button>
       <button class="save" id="sSave">Save</button>
     </div>
-    <button class="del" id="sDel">Delete today's entry</button>
+    <button class="del" id="sDel">Delete this entry</button>
   </div>
 </div>
 
@@ -206,6 +218,8 @@
       <button class="max" id="wMax">MAX</button>
     </div>
     <input id="wNote" class="notein" type="text" placeholder="What for? (optional)">
+    <div class="flabel">Date</div>
+    <input id="wDate" class="notein" type="date">
     <div class="btns">
       <button class="cancel" id="wCancel">Cancel</button>
       <button class="save" id="wSave">Save</button>
@@ -225,6 +239,8 @@
     { id:'parkir', name:'Tap Parkir',    budget:8000  },
     { id:'malam',  name:'Makan Malam',   budget:50000 },
   ];
+  // true = overspending also carries to next weekend; false = only savings carry over
+  const CARRY_DEBT = true;
   const DAILY_TOTAL = ITEMS.reduce((s, i) => s + i.budget, 0);
 
   const KEY = 'dailyBudget.v1';
@@ -239,14 +255,22 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const clamp = p => Math.max(0, Math.min(100, p));
   const keyOf = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  const dateOf = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const todayKey = () => keyOf(new Date());
   const monthKey = () => todayKey().slice(0, 7);
   const mondayOf = d => { const m = new Date(d); m.setHours(0,0,0,0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
   const weekKey = () => keyOf(mondayOf(new Date()));
-  const today = () => data.records[todayKey()] || {};
-  const setToday = (id, v) => {
-    const k = todayKey(); data.records[k] = data.records[k] || {};
+  const fmtDay = d => d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
+
+  // ----- Selected day (null = follow today) -----
+  let viewKey = null;
+  const vKey = () => viewKey || todayKey();
+  const isToday = () => vKey() === todayKey();
+  const dayRec = () => data.records[vKey()] || {};
+  const setDay = (id, v) => {
+    const k = vKey(); data.records[k] = data.records[k] || {};
     if (v == null) delete data.records[k][id]; else data.records[k][id] = v;
+    if (!Object.keys(data.records[k]).length) delete data.records[k];
     save(); render();
   };
   const sheetOpen = () => $('mask').classList.contains('show') || $('wMask').classList.contains('show') || $('recap').classList.contains('show');
@@ -255,7 +279,7 @@
 
   // ---------- Weekday logic ----------
   function range(p) {
-    const s = new Date(); s.setHours(0,0,0,0); const e = new Date(s);
+    const s = dateOf(vKey()); const e = new Date(s);
     if (p === 'day')   e.setDate(s.getDate() + 1);
     if (p === 'week')  { s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); e.setTime(s.getTime()); e.setDate(s.getDate() + 7); }
     if (p === 'month') { s.setDate(1); e.setTime(s.getTime()); e.setMonth(s.getMonth() + 1); }
@@ -270,15 +294,34 @@
   function spent(id, p) {
     const [s, e] = range(p); let sum = 0;
     for (const k in data.records) {
-      const [y, m, d] = k.split('-').map(Number), dt = new Date(y, m - 1, d);
+      const dt = dateOf(k);
       if (dt >= s && dt < e && data.records[k][id] != null) sum += data.records[k][id];
     }
     return sum;
   }
   const color = pct => pct > 50 ? 'var(--green)' : pct > 20 ? 'var(--orange)' : 'var(--red)';
 
+  function renderNav() {
+    const past = !isToday();
+    $('dNav').classList.toggle('past', past);
+    $('dLabel').innerHTML = past
+      ? fmtDay(dateOf(vKey())) + '<span class="hint">Editing past day · tap to return to today</span>'
+      : 'Today';
+    $('dNext').disabled = !past;
+  }
+  function shiftDay(step) {
+    const d = dateOf(vKey()), t = dateOf(todayKey());
+    do { d.setDate(d.getDate() + step); } while (d.getDay() === 0 || d.getDay() === 6);
+    viewKey = d >= t ? null : keyOf(d);
+    render();
+  }
+  $('dPrev').onclick = () => shiftDay(-1);
+  $('dNext').onclick = () => shiftDay(1);
+  $('dLabel').onclick = () => { viewKey = null; render(); };
+
   function renderWeekday() {
-    const days = workdays(period), rec = today();
+    renderNav();
+    const days = workdays(period), rec = dayRec();
     let totB = 0, totS = 0;
     $('bars').innerHTML = ITEMS.map(it => {
       const b = it.budget * days, s = spent(it.id, period), rem = b - s;
@@ -297,12 +340,18 @@
 
     document.querySelectorAll('.btn').forEach(btn => btn.onclick = () => {
       const it = ITEMS.find(x => x.id === btn.dataset.id);
-      if (btn.dataset.act === 'check') setToday(it.id, today()[it.id] != null ? null : it.budget);
+      if (btn.dataset.act === 'check') setDay(it.id, dayRec()[it.id] != null ? null : it.budget);
       else openSheet(it);
     });
 
+    const d = dateOf(vKey());
+    const labels = isToday()
+      ? { day:'Remaining today', week:'Remaining this week', month:'Remaining this month' }
+      : { day:'Remaining on ' + fmtDay(d),
+          week:'Remaining in week of ' + mondayOf(d).toLocaleDateString('en-GB', { day:'numeric', month:'short' }),
+          month:'Remaining in ' + d.toLocaleDateString('en-GB', { month:'long', year:'numeric' }) };
     const rem = totB - totS, pct = totB > 0 ? clamp(rem / totB * 100) : 0;
-    $('totalLabel').textContent = { day:'Remaining today', week:'Remaining this week', month:'Remaining this month' }[period];
+    $('totalLabel').textContent = labels[period];
     $('total').textContent = rem >= 0 ? rp(rem) : 'Over by ' + rp(-rem);
     $('total').style.color = rem < 0 ? 'var(--red)' : 'inherit';
     $('totalFill').style.width = pct + '%';
@@ -310,9 +359,9 @@
     $('totalSub').textContent = 'Spent ' + rp(totS) + ' of ' + rp(totB) + (period !== 'day' ? ' · ' + days + ' working days' : '');
   }
 
-  // ---------- Weekend logic ----------
-  function weekSavings() {
-    const mon = mondayOf(new Date()), now = new Date(); now.setHours(0,0,0,0);
+  // ---------- Weekend logic (with carry-over) ----------
+  function savingsFor(mon) {
+    const now = dateOf(todayKey());
     const days = []; let total = 0;
     for (let i = 0; i < 5; i++) {
       const d = new Date(mon); d.setDate(mon.getDate() + i);
@@ -329,35 +378,57 @@
     }
     return { days, total };
   }
+  const wkSpentOf = wk => (data.weekend[wk] || []).reduce((s, e) => s + e.amount, 0);
+
+  function weekendState() {
+    const cur = mondayOf(new Date());
+    const keys = Object.keys(data.records).concat(Object.keys(data.weekend)).sort();
+    let carry = 0;
+    if (keys.length) {
+      for (const m = mondayOf(dateOf(keys[0])); m < cur; m.setDate(m.getDate() + 7)) {
+        const bal = carry + savingsFor(m).total - wkSpentOf(keyOf(m));
+        carry = CARRY_DEBT ? bal : Math.max(0, bal);
+      }
+    }
+    const s = savingsFor(cur), sp = wkSpentOf(keyOf(cur)), budget = carry + s.total;
+    return { carry, days: s.days, saved: s.total, spent: sp, budget, left: budget - sp };
+  }
   const weekendList = () => data.weekend[weekKey()] || [];
+  const signed = v => `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${rp(Math.abs(v))}</span>`;
 
   function renderWeekend() {
-    const { days, total } = weekSavings();
-    const list = weekendList();
-    const wSpent = list.reduce((s, e) => s + e.amount, 0);
-    const left = total - wSpent;
-
-    $('wTotal').textContent = left >= 0 ? rp(left) : 'Over by ' + rp(-left);
-    $('wFill').style.width = (total > 0 ? clamp(left / total * 100) : 0) + '%';
-    $('wSub').textContent = 'Spent ' + rp(wSpent) + ' of ' + rp(total) + ' saved this week';
+    const w = weekendState();
+    $('wTotal').textContent = w.left >= 0 ? rp(w.left) : 'Over by ' + rp(-w.left);
+    $('wFill').style.width = (w.budget > 0 ? clamp(w.left / w.budget * 100) : 0) + '%';
+    $('wSub').textContent = 'Spent ' + rp(w.spent) + ' of ' + rp(w.budget);
 
     const DN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-    $('wSavings').innerHTML = days.map((x, i) => {
-      const dl = x.d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
-      let right;
-      if (x.status === 'future') right = '<span class="mut">Upcoming</span>';
-      else if (x.status === 'none') right = '<span class="mut">Not logged</span>';
-      else right = `<span class="${x.val >= 0 ? 'pos' : 'neg'}">${x.val >= 0 ? '+' : '−'}${rp(Math.abs(x.val))}</span>`
-                 + (x.status === 'today' ? ' <span class="small">so far</span>' : '');
-      return `<div class="srow"><span>${DN[i]} <span class="small">${dl}</span></span><span>${right}</span></div>`;
-    }).join('') + `<div class="srow sum"><span>Total saved</span><span class="${total >= 0 ? 'pos' : 'neg'}">${rp(total)}</span></div>`;
+    $('wSavings').innerHTML =
+      `<div class="srow"><span>Carried from last week</span>${signed(w.carry)}</div>` +
+      w.days.map((x, i) => {
+        const dl = x.d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+        let right;
+        if (x.status === 'future') right = '<span class="mut">Upcoming</span>';
+        else if (x.status === 'none') right = '<span class="mut">Not logged</span>';
+        else right = signed(x.val) + (x.status === 'today' ? ' <span class="small">so far</span>' : '');
+        const tap = x.status !== 'future';
+        return `<div class="srow ${tap ? 'tap' : ''}" ${tap ? `data-k="${keyOf(x.d)}"` : ''}>
+                  <span>${DN[i]} <span class="small">${dl}</span></span>
+                  <span>${right}${tap ? '<span class="go">›</span>' : ''}</span></div>`;
+      }).join('') +
+      `<div class="srow sum"><span>Weekend budget</span><span class="${w.budget >= 0 ? 'pos' : 'neg'}">${rp(w.budget)}</span></div>`;
 
-    const ul = $('wList');
+    $('wSavings').querySelectorAll('.tap').forEach(r => r.onclick = () => {
+      const k = r.dataset.k;
+      viewKey = k === todayKey() ? null : k;
+      setMode('weekday'); render(); window.scrollTo(0, 0);
+    });
+
+    const list = weekendList(), ul = $('wList');
     if (!list.length) { ul.innerHTML = '<li class="mut">No weekend expenses yet.</li>'; return; }
     ul.innerHTML = list.slice().sort((a, b) => b.ts - a.ts).map(e => {
       const d = new Date(e.ts);
-      const when = d.toLocaleDateString('en-GB', { weekday:'short' }) + ' · ' + d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
-      return `<li><div class="info"><div class="note">${esc(e.note || 'Expense')}</div><div class="small">${when}</div></div>
+      return `<li><div class="info"><div class="note">${esc(e.note || 'Expense')}</div><div class="small">${fmtDay(d)}</div></div>
               <span class="amt">${rp(e.amount)}</span><button class="x" data-id="${e.id}">×</button></li>`;
     }).join('');
     ul.querySelectorAll('.x').forEach(b => b.onclick = () => {
@@ -374,7 +445,7 @@
   }
 
   // ---------- Monthly recap ----------
-  let rYear, rMon; // rMon = 0–11
+  let rYear, rMon;
 
   function monthData(y, m) {
     const prefix = y + '-' + String(m + 1).padStart(2, '0') + '-';
@@ -404,7 +475,6 @@
       $('rBody').innerHTML = `<div class="card empty">No expenses recorded in ${label}.</div>`;
       return;
     }
-
     const saved = r.wdBudget - r.wdSpent;
     const itemRows = r.items.map(x => {
       const diff = x.budget - x.spent;
@@ -413,11 +483,9 @@
       return `<div class="srow"><span>${x.it.name}<br><span class="small">Used ${x.uses}× of ${r.days.length} days</span></span>
               <span class="right"><b>${rp(x.spent)}</b><br>${diffTxt}</span></div>`;
     }).join('');
-
-    const wkRows = r.weekend.length ? r.weekend.map(e => {
-      const d = new Date(e.ts).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
-      return `<li><div class="info"><div class="note">${esc(e.note || 'Expense')}</div><div class="small">${d}</div></div><span class="amt">${rp(e.amount)}</span></li>`;
-    }).join('') : '<li class="mut">No weekend expenses.</li>';
+    const wkRows = r.weekend.length ? r.weekend.map(e =>
+      `<li><div class="info"><div class="note">${esc(e.note || 'Expense')}</div><div class="small">${fmtDay(new Date(e.ts))}</div></div><span class="amt">${rp(e.amount)}</span></li>`
+    ).join('') : '<li class="mut">No weekend expenses.</li>';
 
     $('rBody').innerHTML = `
       <section class="card rc-hero ${r.net < 0 ? 'bad' : ''}">
@@ -434,7 +502,6 @@
       <section class="card"><h2>By item</h2>${itemRows}</section>
       <section class="card"><h2>Weekend expenses</h2><ul>${wkRows}</ul></section>
       <button class="bigbtn" id="rExport">Export ${label} (CSV)</button>`;
-
     $('rExport').onclick = () => exportCSV(r.prefix, 'expenses-' + r.prefix.slice(0, 7) + '.csv');
   }
 
@@ -450,7 +517,6 @@
   $('rPrev').onclick = () => { rMon--; if (rMon < 0) { rMon = 11; rYear--; } renderRecap(); };
   $('rNext').onclick = () => { rMon++; if (rMon > 11) { rMon = 0; rYear++; } renderRecap(); };
 
-  // Show last month's recap automatically the first time the app opens in a new month
   function checkNewMonth() {
     const cm = monthKey();
     if (data.lastMonth && data.lastMonth !== cm) {
@@ -481,8 +547,8 @@
   // ---------- Weekday sheet ----------
   function openSheet(it) {
     current = it;
-    const v = today()[it.id];
-    $('sTitle').textContent = it.name;
+    const v = dayRec()[it.id];
+    $('sTitle').textContent = it.name + (isToday() ? '' : ' · ' + fmtDay(dateOf(vKey())));
     $('sBudget').textContent = 'Budget ' + rp(it.budget);
     $('sAmt').value = v ?? '';
     $('sDel').style.display = v != null ? 'block' : 'none';
@@ -490,33 +556,38 @@
     setTimeout(() => $('sAmt').focus(), 250);
   }
   const closeSheet = () => { $('mask').classList.remove('show'); $('sAmt').blur(); current = null; };
-  $('sMax').onclick = () => { setToday(current.id, current.budget); closeSheet(); };
+  $('sMax').onclick = () => { setDay(current.id, current.budget); closeSheet(); };
   $('sSave').onclick = () => {
     const v = parseFloat($('sAmt').value);
     if ($('sAmt').value === '' || !(v >= 0)) { alert('Enter an amount or tap MAX.'); return; }
-    setToday(current.id, v); closeSheet();
+    setDay(current.id, v); closeSheet();
   };
-  $('sDel').onclick = () => { setToday(current.id, null); closeSheet(); };
+  $('sDel').onclick = () => { setDay(current.id, null); closeSheet(); };
   $('sCancel').onclick = closeSheet;
   $('mask').onclick = e => { if (e.target === $('mask')) closeSheet(); };
 
   // ---------- Weekend sheet ----------
-  const weekendLeft = () => weekSavings().total - weekendList().reduce((s, e) => s + e.amount, 0);
   $('wAddBtn').onclick = () => {
     $('wAmt').value = ''; $('wNote').value = '';
-    $('wAvail').textContent = 'Available ' + rp(Math.max(0, weekendLeft()));
+    $('wDate').value = todayKey(); $('wDate').max = todayKey();
+    $('wAvail').textContent = 'Available ' + rp(Math.max(0, weekendState().left));
     $('wMask').classList.add('show');
     setTimeout(() => $('wAmt').focus(), 250);
   };
   const closeW = () => { $('wMask').classList.remove('show'); $('wAmt').blur(); $('wNote').blur(); };
-  $('wMax').onclick = () => { $('wAmt').value = Math.max(0, weekendLeft()); };
+  $('wMax').onclick = () => { $('wAmt').value = Math.max(0, weekendState().left); };
   $('wSave').onclick = () => {
     const v = parseFloat($('wAmt').value);
     if (!(v > 0)) { alert('Enter an amount above 0.'); return; }
-    const wk = weekKey();
+    const dk = $('wDate').value || todayKey();
+    if (dk > todayKey()) { alert('Date cannot be in the future.'); return; }
+    const d = dateOf(dk);
+    const ts = dk === todayKey() ? Date.now() : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime();
+    const wk = keyOf(mondayOf(d));
     data.weekend[wk] = data.weekend[wk] || [];
-    data.weekend[wk].push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), amount: v, note: $('wNote').value.trim(), ts: Date.now() });
+    data.weekend[wk].push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), amount: v, note: $('wNote').value.trim(), ts });
     save(); render(); closeW();
+    if (wk !== weekKey()) alert('Saved to the week of ' + dateOf(wk).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + '. Carry-over updated.');
   };
   $('wCancel').onclick = closeW;
   $('wMask').onclick = e => { if (e.target === $('wMask')) closeW(); };
@@ -527,7 +598,6 @@
     b.classList.add('on'); period = b.dataset.p; render();
   });
 
-  // prefix = '' for everything, or 'YYYY-MM-' for one month
   function exportCSV(prefix, filename) {
     const rows = [['Date', 'Item', 'Budget', 'Spent']];
     Object.keys(data.records).filter(k => k.startsWith(prefix)).sort().forEach(k => ITEMS.forEach(it => {
