@@ -67,4 +67,131 @@
 <div class="wrap" id="app"></div>
 
 <!-- Item amount pop-up -->
-<div class="modalbg" id="itemModal
+<div class="modalbg" id="itemModal">
+  <div class="modal">
+    <h3 id="imTitle"></h3>
+    <div class="muted" id="imSub"></div>
+    <div class="inrow">
+      <input id="imAmt" type="number" inputmode="numeric" placeholder="Amount (Rp)">
+      <button class="btn" id="imMax" style="margin-top:8px">MAX</button>
+    </div>
+    <div class="mbtns">
+      <button class="btn" id="imCancel">Cancel</button>
+      <button class="btn primary" id="imSave">Save</button>
+    </div>
+    <button class="btn red" id="imDel" style="width:100%;margin-top:10px">Delete this entry</button>
+  </div>
+</div>
+
+<!-- Weekend expense pop-up -->
+<div class="modalbg" id="wkModal">
+  <div class="modal">
+    <h3 id="wkTitle">Weekend expense</h3>
+    <div class="muted" id="wkSub"></div>
+    <div class="inrow">
+      <input id="wkAmt" type="number" inputmode="numeric" placeholder="Amount (Rp)">
+      <button class="btn" id="wkMax" style="margin-top:8px">MAX</button>
+    </div>
+    <input id="wkNote" type="text" placeholder="Note (optional), e.g. Movie">
+    <div class="mbtns">
+      <button class="btn" id="wkCancel">Cancel</button>
+      <button class="btn primary" id="wkSave">Save</button>
+    </div>
+    <button class="btn red" id="wkDel" style="width:100%;margin-top:10px;display:none">Delete this expense</button>
+  </div>
+</div>
+
+<!-- Monthly recap -->
+<div class="modalbg" id="recapModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <button class="btn small" id="rcPrev">‹</button>
+      <div style="text-align:center"><h3 id="rcTitle"></h3><div class="muted" id="rcRange"></div></div>
+      <button class="btn small" id="rcNext">›</button>
+    </div>
+    <div id="rcBody" style="margin-top:12px"></div>
+    <div class="mbtns">
+      <button class="btn" id="rcExport">Export this month</button>
+      <button class="btn primary" id="rcDone">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ SETTINGS ============ */
+const START = '2026-12-01';      // first day the app tracks
+const DAILY = 150000;            // weekday budget
+const ITEMS = [
+  {id:'krl1',   name:'KRL Berangkat', b:5000},
+  {id:'angkot', name:'Angkot',        b:7000},
+  {id:'lunch',  name:'Makan Siang',   b:35000},
+  {id:'snack',  name:'Snack Sore',    b:35000},
+  {id:'mrt',    name:'MRT Pulang',    b:5000},
+  {id:'krl2',   name:'KRL Pulang',    b:5000},
+  {id:'parkir', name:'Tap Parkir',    b:8000},
+  {id:'dinner', name:'Makan Malam',   b:50000}
+];
+const KEY = 'budgetApp_payday_v1';
+
+/* ============ ONE-TIME RESET ============ */
+if (!localStorage.getItem(KEY)) {
+  Object.keys(localStorage).forEach(k => localStorage.removeItem(k));
+  localStorage.setItem(KEY, JSON.stringify({days:{}, wk:[], lastCycle:null}));
+}
+let S = JSON.parse(localStorage.getItem(KEY));
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+/* ============ DATE HELPERS ============ */
+const p2 = n => String(n).padStart(2,'0');
+const ds = d => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addD = (s,n) => { const d = pd(s); d.setDate(d.getDate()+n); return ds(d); };
+const isWE = s => { const w = pd(s).getDay(); return w===0 || w===6; };
+const todayS = () => ds(new Date());
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const fmtDate = s => pd(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const rp = n => (n<0?'-':'') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('en-US');
+
+function payday(y, m) {
+  const d = new Date(y, m+1, 0);
+  while (d.getDay()===0 || d.getDay()===6) d.setDate(d.getDate()-1);
+  return ds(d);
+}
+function cycleOf(s) {
+  const d = pd(s); let y = d.getFullYear(), m = d.getMonth();
+  if (s > payday(y, m)) { m++; if (m>11) { m=0; y++; } }
+  const py = m===0 ? y-1 : y, pm = m===0 ? 11 : m-1;
+  let start = addD(payday(py, pm), 1);
+  if (start < START) start = START;
+  return {key:`${y}-${p2(m+1)}`, label:`${MONTHS[m]} ${y}`, start, end:payday(y, m)};
+}
+function eachDay(a, b, fn) { for (let s=a; s<=b; s=addD(s,1)) fn(s); }
+function weekdaysIn(a, b) { let n=0; if (a<START) a=START; eachDay(a,b,s=>{ if(!isWE(s)) n++; }); return n; }
+function weekOf(s) { const w = pd(s).getDay(); const mon = addD(s, -((w+6)%7)); return {start:mon, end:addD(mon,6)}; }
+
+/* ============ MONEY HELPERS ============ */
+const dayEntries = s => S.days[s] || {};
+const daySpent = s => Object.values(dayEntries(s)).reduce((a,b)=>a+b, 0);
+const logged = s => Object.keys(dayEntries(s)).length > 0;
+function weekendBalance(upTo) {
+  let bal = 0;
+  Object.keys(S.days).forEach(s => { if (s<=upTo && !isWE(s) && logged(s)) bal += DAILY - daySpent(s); });
+  S.wk.forEach(e => { if (e.date<=upTo) bal -= e.amt; });
+  return bal;
+}
+
+/* ============ STATE ============ */
+const TODAY = todayS();
+let sel = TODAY < START ? START : TODAY;
+let mode = isWE(sel) ? 'weekend' : 'weekday';
+let tab = 'day';
+
+/* ============ RENDER ============ */
+const app = document.getElementById('app');
+function colorFor(ratio) { return ratio>0.5 ? '#16a34a' : ratio>=0.2 ? '#ea580c' : '#dc2626'; }
+
+function render() {
+  if (TODAY < START) {
+    app.innerHTML = `<header><h1>Daily Budget</h1></header>
+      <div class="card notice"><div style="font-size:40px">🗓️</div>
+      <div class="big">
