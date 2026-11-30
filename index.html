@@ -121,6 +121,7 @@
 /* ============ SETTINGS ============ */
 const START = '2026-12-01';      // first day the app tracks
 const DAILY = 150000;            // weekday budget
+const START_BONUS = 100000;      // one-time starting money for the first weekend
 const ITEMS = [
   {id:'krl1',   name:'KRL Berangkat', b:5000},
   {id:'angkot', name:'Angkot',        b:7000},
@@ -178,7 +179,7 @@ const daySpent = s => Object.values(dayEntries(s)).reduce((a,b)=>a+b, 0);
 const logged = s => Object.keys(dayEntries(s)).length > 0;
 // Running weekend balance: never resets, carries across cycles, can go negative (shortfall is paid back later)
 function weekendBalance(upTo) {
-  let bal = 0;
+  let bal = START_BONUS;
   Object.keys(S.days).forEach(s => { if (s<=upTo && !isWE(s) && logged(s)) bal += DAILY - daySpent(s); });
   S.wk.forEach(e => { if (e.date<=upTo) bal -= e.amt; });
   return bal;
