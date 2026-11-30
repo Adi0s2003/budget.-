@@ -134,6 +134,7 @@ const ITEMS = [
 const KEY = 'budgetApp_payday_v1';
 
 /* ============ ONE-TIME RESET ============ */
+// The first time this version opens, all old data is cleared and tracking starts on 1 Dec 2026.
 if (!localStorage.getItem(KEY)) {
   Object.keys(localStorage).forEach(k => localStorage.removeItem(k));
   localStorage.setItem(KEY, JSON.stringify({days:{}, wk:[], lastCycle:null}));
@@ -152,11 +153,13 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const fmtDate = s => pd(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const rp = n => (n<0?'-':'') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('en-US');
 
+// Payday = last Monday–Friday of the month
 function payday(y, m) {
   const d = new Date(y, m+1, 0);
   while (d.getDay()===0 || d.getDay()===6) d.setDate(d.getDate()-1);
   return ds(d);
 }
+// Cycle that contains date s: runs from the day after last month's payday to this month's payday
 function cycleOf(s) {
   const d = pd(s); let y = d.getFullYear(), m = d.getMonth();
   if (s > payday(y, m)) { m++; if (m>11) { m=0; y++; } }
@@ -173,6 +176,7 @@ function weekOf(s) { const w = pd(s).getDay(); const mon = addD(s, -((w+6)%7)); 
 const dayEntries = s => S.days[s] || {};
 const daySpent = s => Object.values(dayEntries(s)).reduce((a,b)=>a+b, 0);
 const logged = s => Object.keys(dayEntries(s)).length > 0;
+// Running weekend balance: never resets, carries across cycles, can go negative (shortfall is paid back later)
 function weekendBalance(upTo) {
   let bal = 0;
   Object.keys(S.days).forEach(s => { if (s<=upTo && !isWE(s) && logged(s)) bal += DAILY - daySpent(s); });
@@ -406,7 +410,7 @@ document.addEventListener('dblclick', e => e.preventDefault());
 let lastTouch = 0;
 document.addEventListener('touchend', e => {
   const now = Date.now();
-  if (now - lastTouch < 300) e.preventDefault();
+  if (now - lastTouch < 300) e.preventDefault();   // blocks double-tap zoom
   lastTouch = now;
 }, {passive:false});
 
@@ -421,6 +425,7 @@ document.addEventListener('touchend', e => {
 
 /* ============ START ============ */
 render();
+// Show last cycle's recap automatically the first time the app opens in a new cycle
 if (TODAY >= START) {
   const cur = cycleOf(TODAY).key;
   if (S.lastCycle && S.lastCycle !== cur) {
