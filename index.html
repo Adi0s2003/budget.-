@@ -194,4 +194,241 @@ function render() {
   if (TODAY < START) {
     app.innerHTML = `<header><h1>Daily Budget</h1></header>
       <div class="card notice"><div style="font-size:40px">🗓️</div>
-      <div class="big">
+      <div class="big">Starts tomorrow</div>
+      <p class="muted">Your first cycle (December 2026) begins on<br><b>Tuesday, 1 December 2026</b>.<br>All old data has been cleared.</p></div>`;
+    return;
+  }
+  const atStart = sel <= START, atToday = sel >= TODAY;
+  let html = `<header><div><h1>Daily Budget</h1><div class="sub">${cycleOf(sel).label} cycle · payday ${fmtDate(cycleOf(sel).end)}</div></div>
+    <button class="btn small" id="modeBtn">${mode==='weekday' ? 'Weekend ›' : '‹ Weekdays'}</button></header>
+    <div class="card datenav">
+      <button class="btn small" id="prevD" ${atStart?'disabled style="opacity:.3"':''}>‹</button>
+      <div class="d">${sel===TODAY?'Today · ':''}${fmtDate(sel)}</div>
+      <button class="btn small" id="nextD" ${atToday?'disabled style="opacity:.3"':''}>›</button>
+    </div>
+    ${sel!==TODAY ? `<button class="btn small" id="goToday" style="width:100%;margin:-4px 0 12px">Back to today</button>` : ''}`;
+  html += mode==='weekday' ? weekdayView() : weekendView();
+  html += `<div class="foot"><button class="btn" id="recapBtn">📊 Monthly recap</button><button class="btn" id="exportAll">Export all to CSV</button></div>`;
+  app.innerHTML = html;
+  bind();
+}
+
+function weekdayView() {
+  let a, b, label;
+  if (tab==='day') { a=b=sel; label = sel===TODAY ? 'Remaining today' : 'Remaining that day'; }
+  else if (tab==='week') { const w=weekOf(sel); a=w.start<START?START:w.start; b=w.end; label='Remaining this week'; }
+  else { const c=cycleOf(sel); a=c.start; b=c.end; label='Remaining this cycle'; }
+  const wd = weekdaysIn(a, b);
+  let totalB = 0, totalS = 0, bars = '';
+  ITEMS.forEach(it => {
+    const bud = it.b * wd; let sp = 0;
+    eachDay(a, b, s => { sp += dayEntries(s)[it.id] || 0; });
+    totalB += bud; totalS += sp;
+    const left = bud - sp, ratio = bud ? Math.max(0,left)/bud : 0, over = left < 0;
+    const todayAmt = dayEntries(sel)[it.id];
+    bars += `<div class="col">
+      <div class="bar ${over?'over':''}"><div class="f" style="height:${over?100:ratio*100}%;background:${over?'#fecaca':colorFor(ratio)}"></div></div>
+      <div class="nm">${it.name}</div>
+      <div class="amt ${over?'overamt':''}">${over?'Over':(left/1000).toFixed(left%1000?1:0)+'k'}</div>
+      ${isWE(sel) ? '' : `<button class="tick ${todayAmt!==undefined?'done':''}" data-tick="${it.id}">✓</button>
+      <button class="plus" data-plus="${it.id}">+</button>
+      <div class="amt ${todayAmt>it.b?'overamt':''}">${todayAmt!==undefined?(todayAmt/1000)+'k':''}</div>`}
+    </div>`;
+  });
+  const left = totalB - totalS, ratio = totalB ? Math.max(0,left)/totalB : 0;
+  return `<div class="tabs">
+      <button data-tab="day" class="${tab==='day'?'on':''}">Day</button>
+      <button data-tab="week" class="${tab==='week'?'on':''}">This week</button>
+      <button data-tab="cycle" class="${tab==='cycle'?'on':''}">This cycle</button></div>
+    <div class="card">
+      <div class="muted">${label}</div>
+      <div class="big ${left<0?'redt':''}">${left<0?'Over by '+rp(-left):rp(left)}</div>
+      <div class="muted">Spent ${rp(totalS)} of ${rp(totalB)}</div>
+      <div class="total"><div style="width:${ratio*100}%;background:${colorFor(ratio)}"></div></div>
+    </div>
+    <div class="card">${isWE(sel) && tab==='day' ? '<div class="muted" style="text-align:center;padding:20px">It\'s the weekend – use Weekend mode ›</div>' : `<div class="bars">${bars}</div>`}
+      ${!isWE(sel) ? '<div class="muted" style="text-align:center;margin-top:10px">✓ = full budget · + = enter amount</div>' : ''}</div>
+    <div class="card row" style="padding:12px 14px"><span>Weekend budget</span><b class="${weekendBalance(TODAY)<0?'redt':'green'}">${rp(weekendBalance(TODAY))}</b></div>`;
+}
+
+function weekendView() {
+  const bal = weekendBalance(TODAY), w = weekOf(sel);
+  const list = S.wk.filter(e => e.date>=w.start && e.date<=w.end).sort((x,y)=>x.date<y.date?-1:1);
+  const c = cycleOf(sel);
+  let savedCycle = 0;
+  eachDay(c.start, c.end<TODAY?c.end:TODAY, s => { if(!isWE(s) && logged(s)) savedCycle += DAILY - daySpent(s); });
+  return `<div class="card">
+      <div class="muted">Weekend budget left</div>
+      <div class="big ${bal<0?'redt':'green'}">${rp(bal)}</div>
+      <div class="muted">${bal<0 ? 'Shortfall – it will be paid back from your next weekday savings.' : 'Carries over to the next weekend, and into the next cycle.'}</div>
+      <button class="btn primary" id="addWk" style="width:100%;margin-top:12px">+ Add weekend expense (${fmtDate(sel)})</button>
+    </div>
+    <div class="card"><b>Expenses this week (Sat–Sun)</b>
+      ${list.length ? list.map(e=>`<div class="row" data-wk="${e.id}"><span>${fmtDate(e.date)} · ${e.note||'Expense'}</span><b>${rp(e.amt)}</b></div>`).join('')
+                    : '<div class="muted" style="padding:10px 0">Nothing yet.</div>'}
+    </div>
+    <div class="card row" style="padding:12px 14px"><span>Saved on weekdays this cycle</span><b class="${savedCycle<0?'redt':'green'}">${rp(savedCycle)}</b></div>`;
+}
+
+/* ============ EVENTS ============ */
+function bind() {
+  const on = (id, fn) => { const el=document.getElementById(id); if (el) el.onclick = fn; };
+  on('modeBtn', () => { mode = mode==='weekday'?'weekend':'weekday'; render(); });
+  on('prevD', () => { if (sel>START) { sel=addD(sel,-1); mode=isWE(sel)?'weekend':'weekday'; render(); } });
+  on('nextD', () => { if (sel<TODAY) { sel=addD(sel,1); mode=isWE(sel)?'weekend':'weekday'; render(); } });
+  on('goToday', () => { sel=TODAY; mode=isWE(sel)?'weekend':'weekday'; render(); });
+  on('addWk', () => openWk(null));
+  on('recapBtn', () => openRecap(cycleOf(TODAY).key));
+  on('exportAll', () => exportCSV(START, TODAY, 'budget_all.csv'));
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab=b.dataset.tab; render(); });
+  document.querySelectorAll('[data-tick]').forEach(b => b.onclick = () => {
+    const it = ITEMS.find(i=>i.id===b.dataset.tick); const d = S.days[sel] || (S.days[sel]={});
+    if (d[it.id]!==undefined) delete d[it.id]; else d[it.id] = it.b;
+    if (!Object.keys(d).length) delete S.days[sel];
+    save(); render();
+  });
+  document.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => openItem(b.dataset.plus));
+  document.querySelectorAll('[data-wk]').forEach(r => r.onclick = () => openWk(r.dataset.wk));
+}
+
+/* Item pop-up */
+let curItem = null;
+const $ = id => document.getElementById(id);
+function openItem(id) {
+  curItem = ITEMS.find(i=>i.id===id);
+  const v = dayEntries(sel)[id];
+  $('imTitle').textContent = curItem.name;
+  $('imSub').textContent = `${fmtDate(sel)} · budget ${rp(curItem.b)}`;
+  $('imAmt').value = v!==undefined ? v : '';
+  $('imDel').style.display = v!==undefined ? 'block' : 'none';
+  $('itemModal').classList.add('show');
+}
+$('imMax').onclick = () => { $('imAmt').value = curItem.b; };
+$('imCancel').onclick = () => $('itemModal').classList.remove('show');
+$('imSave').onclick = () => {
+  const v = Math.round(Number($('imAmt').value));
+  if (!(v>=0) || $('imAmt').value==='') return;
+  (S.days[sel] || (S.days[sel]={}))[curItem.id] = v;
+  save(); $('itemModal').classList.remove('show'); render();
+};
+$('imDel').onclick = () => {
+  const d = S.days[sel]; if (d) { delete d[curItem.id]; if (!Object.keys(d).length) delete S.days[sel]; }
+  save(); $('itemModal').classList.remove('show'); render();
+};
+
+/* Weekend pop-up */
+let curWk = null;
+function openWk(id) {
+  curWk = id ? S.wk.find(e=>e.id===id) : null;
+  $('wkTitle').textContent = curWk ? 'Edit weekend expense' : 'Weekend expense';
+  $('wkSub').textContent = `${fmtDate(curWk?curWk.date:sel)} · left ${rp(weekendBalance(TODAY))}`;
+  $('wkAmt').value = curWk ? curWk.amt : '';
+  $('wkNote').value = curWk ? curWk.note : '';
+  $('wkDel').style.display = curWk ? 'block' : 'none';
+  $('wkModal').classList.add('show');
+}
+$('wkMax').onclick = () => { $('wkAmt').value = Math.max(0, weekendBalance(TODAY) + (curWk?curWk.amt:0)); };
+$('wkCancel').onclick = () => $('wkModal').classList.remove('show');
+$('wkSave').onclick = () => {
+  const v = Math.round(Number($('wkAmt').value));
+  if (!(v>0)) return;
+  if (curWk) { curWk.amt = v; curWk.note = $('wkNote').value.trim(); }
+  else S.wk.push({id:String(Date.now()), date:sel, amt:v, note:$('wkNote').value.trim()});
+  save(); $('wkModal').classList.remove('show'); render();
+};
+$('wkDel').onclick = () => { S.wk = S.wk.filter(e=>e!==curWk); save(); $('wkModal').classList.remove('show'); render(); };
+
+/* ============ MONTHLY RECAP ============ */
+function allCycles() {
+  const out = []; let c = cycleOf(START); const last = cycleOf(TODAY).key;
+  while (c.key <= last) { out.push(c); c = cycleOf(addD(c.end, 1)); }
+  return out;
+}
+let rcIdx = 0, rcList = [];
+function openRecap(key) {
+  rcList = allCycles(); rcIdx = Math.max(0, rcList.findIndex(c=>c.key===key));
+  drawRecap(); $('recapModal').classList.add('show');
+}
+function drawRecap() {
+  const c = rcList[rcIdx], until = c.end < TODAY ? c.end : TODAY;
+  $('rcTitle').textContent = c.label;
+  $('rcRange').textContent = `${fmtDate(c.start)} – ${fmtDate(c.end)}`;
+  $('rcPrev').style.visibility = rcIdx>0 ? 'visible' : 'hidden';
+  $('rcNext').style.visibility = rcIdx<rcList.length-1 ? 'visible' : 'hidden';
+  let wdSpent=0, saved=0, daysLogged=0; const per={};
+  ITEMS.forEach(i=>per[i.id]={sum:0,n:0});
+  eachDay(c.start, until, s => {
+    if (isWE(s) || !logged(s)) return;
+    daysLogged++; wdSpent += daySpent(s); saved += DAILY - daySpent(s);
+    Object.entries(dayEntries(s)).forEach(([k,v]) => { if(per[k]){ per[k].sum+=v; per[k].n++; } });
+  });
+  const wkList = S.wk.filter(e=>e.date>=c.start && e.date<=c.end).sort((x,y)=>x.date<y.date?-1:1);
+  const wkSpent = wkList.reduce((a,e)=>a+e.amt, 0);
+  const carry = weekendBalance(until);
+  let h = `<div class="row"><span>Saved this month</span><b class="${saved-wkSpent<0?'redt':'green'}">${rp(saved-wkSpent)}</b></div>
+    <div class="row"><span>Weekday spending</span><b>${rp(wdSpent)}</b></div>
+    <div class="row"><span>Weekend spending</span><b>${rp(wkSpent)}</b></div>
+    <div class="row"><span>Days logged</span><b>${daysLogged} of ${weekdaysIn(c.start, c.end)} weekdays</b></div>
+    <div class="row"><span>Weekend balance ${c.end<=TODAY?'carried to next cycle':'right now'}</span><b class="${carry<0?'redt':'green'}">${rp(carry)}</b></div>
+    <h4 style="margin:14px 0 4px">By item</h4>
+    <table><tr><th>Item</th><th>Spent</th><th>Times</th><th>vs budget</th></tr>`;
+  ITEMS.forEach(i => {
+    const bud = i.b * daysLogged, diff = bud - per[i.id].sum;
+    h += `<tr><td>${i.name}</td><td>${rp(per[i.id].sum)}</td><td>${per[i.id].n}</td><td class="${diff<0?'redt':'green'}">${diff<0?'Over '+rp(-diff):'Under '+rp(diff)}</td></tr>`;
+  });
+  h += `</table><h4 style="margin:14px 0 4px">Weekend expenses</h4>` +
+    (wkList.length ? wkList.map(e=>`<div class="row"><span>${fmtDate(e.date)} · ${e.note||'Expense'}</span><b>${rp(e.amt)}</b></div>`).join('')
+                   : '<div class="muted">None.</div>');
+  $('rcBody').innerHTML = h;
+}
+$('rcPrev').onclick = () => { if (rcIdx>0) { rcIdx--; drawRecap(); } };
+$('rcNext').onclick = () => { if (rcIdx<rcList.length-1) { rcIdx++; drawRecap(); } };
+$('rcDone').onclick = () => $('recapModal').classList.remove('show');
+$('rcExport').onclick = () => { const c = rcList[rcIdx]; exportCSV(c.start, c.end, `budget_${c.key}.csv`); };
+
+/* ============ CSV EXPORT ============ */
+function exportCSV(a, b, name) {
+  let rows = [['Date','Cycle','Type','Item','Amount','Note']];
+  eachDay(a, b, s => {
+    Object.entries(dayEntries(s)).forEach(([k,v]) => rows.push([s, cycleOf(s).label, 'Weekday', (ITEMS.find(i=>i.id===k)||{name:k}).name, v, '']));
+    S.wk.filter(e=>e.date===s).forEach(e => rows.push([s, cycleOf(s).label, 'Weekend', 'Weekend expense', e.amt, e.note]));
+  });
+  const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff'+csv], {type:'text/csv'}));
+  const a2 = document.createElement('a'); a2.href = url; a2.download = name;
+  document.body.appendChild(a2); a2.click(); a2.remove();
+}
+
+/* ============ NO ZOOM ============ */
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+let lastTouch = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouch < 300) e.preventDefault();
+  lastTouch = now;
+}, {passive:false});
+
+/* ============ SWIPE TO SWITCH MODE ============ */
+let sx=0, sy=0;
+document.addEventListener('touchstart', e => { sx=e.touches[0].clientX; sy=e.touches[0].clientY; }, {passive:true});
+document.addEventListener('touchend', e => {
+  if (document.querySelector('.modalbg.show') || TODAY < START) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 50) { mode = mode==='weekday'?'weekend':'weekday'; render(); }
+});
+
+/* ============ START ============ */
+render();
+if (TODAY >= START) {
+  const cur = cycleOf(TODAY).key;
+  if (S.lastCycle && S.lastCycle !== cur) {
+    const list = allCycles(); const i = list.findIndex(c=>c.key===cur);
+    if (i > 0) openRecap(list[i-1].key);
+  }
+  S.lastCycle = cur; save();
+}
+</script>
+</body>
+</html>
