@@ -2,626 +2,69 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Budget">
 <title>Daily Budget</title>
 <style>
-  :root { --bg:#f2f3f7; --card:#fff; --text:#1c1c1e; --muted:#8e8e93; --track:#e5e5ea; --green:#34c759; --orange:#ff9500; --red:#ff3b30; --blue:#007aff; --purple:#af52de; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --track:#3a3a3c; } }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { overflow-x:hidden; }
-  body { margin:0; padding:calc(env(safe-area-inset-top) + 14px) 14px 40px; background:var(--bg); color:var(--text);
-         font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width:520px; margin-inline:auto; }
-  .card { background:var(--card); border-radius:18px; padding:16px; margin-bottom:14px; }
-
-  .top { display:flex; justify-content:space-between; align-items:center; margin:2px 4px 12px; }
-  .title { font-size:24px; font-weight:700; }
-  .date { color:var(--muted); font-size:13px; margin-top:2px; }
-  .mode { border:none; background:var(--track); color:var(--blue); font-weight:700; font-size:14px; padding:9px 14px; border-radius:20px; cursor:pointer; }
-
-  .viewport { overflow:hidden; }
-  .pager { display:flex; width:200%; transition:transform .35s ease; align-items:flex-start; }
-  .page { width:50%; padding:0 1px; }
-
-  /* Month / day navigator */
-  .mnav { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--card); border-radius:14px; padding:6px; margin-bottom:14px; }
-  .mnav button { border:none; background:var(--track); color:var(--blue); width:40px; height:40px; border-radius:10px; font-size:20px; font-weight:700; cursor:pointer; flex:none; }
-  .mnav button:disabled { opacity:.3; }
-  .mnav .lbl { flex:1; text-align:center; font-weight:700; font-size:16px; cursor:pointer; }
-  .mnav .hint { display:block; font-size:11px; font-weight:600; color:var(--orange); }
-  .mnav.past { box-shadow:inset 0 0 0 2px var(--orange); }
-
-  .tabs { display:flex; background:var(--track); border-radius:10px; padding:3px; margin-bottom:14px; }
-  .tabs button { flex:1; border:none; background:none; padding:8px; font-size:14px; font-weight:600; color:var(--text); border-radius:8px; cursor:pointer; }
-  .tabs button.on { background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.15); }
-  .total-label { color:var(--muted); font-size:13px; }
-  .total { font-size:30px; font-weight:700; margin:2px 0 8px; }
-  .hbar { height:8px; background:var(--track); border-radius:4px; overflow:hidden; }
-  .hbar div { height:100%; transition:width .4s, background .4s; }
-  .sub { color:var(--muted); font-size:12px; margin-top:6px; }
-
-  .bars { display:flex; gap:6px; align-items:flex-end; }
-  .col { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; }
-  .val { font-size:10px; font-weight:700; margin-bottom:4px; white-space:nowrap; }
-  .vtrack { width:100%; max-width:34px; height:170px; background:var(--track); border-radius:10px; position:relative; overflow:hidden; }
-  .vfill { position:absolute; left:0; right:0; bottom:0; border-radius:10px; transition:height .5s ease, background .5s; }
-  .name { font-size:9.5px; text-align:center; line-height:1.15; margin-top:6px; height:24px; color:var(--muted); }
-  .btn { margin-top:6px; width:32px; height:32px; border-radius:50%; border:2px solid var(--track); background:var(--card);
-         color:var(--blue); font-size:16px; font-weight:700; display:grid; place-items:center; cursor:pointer; padding:0; }
-  .btn.done { background:var(--green); border-color:var(--green); color:#fff; }
-  .paid { font-size:9px; height:12px; margin-top:4px; font-weight:700; color:var(--green); white-space:nowrap; }
-  .paid.over { color:var(--red); }
-
-  .wk-hero { background:linear-gradient(135deg, #af52de, #5e5ce6); color:#fff; }
-  .wk-hero .total-label, .wk-hero .sub { color:rgba(255,255,255,.8); }
-  .wk-hero .hbar { background:rgba(255,255,255,.25); }
-  .wk-hero .hbar div { background:#fff; }
-  h2 { font-size:16px; margin:0 0 8px; }
-  .srow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--track); font-size:15px; }
-  .srow:last-child { border-bottom:none; }
-  .srow.sum { font-weight:700; }
-  .srow.tap { cursor:pointer; }
-  .srow .go { color:var(--muted); margin-left:6px; }
-  .small { color:var(--muted); font-size:12px; }
-  .pos { color:var(--green); font-weight:600; }
-  .neg { color:var(--red); font-weight:600; }
-  .mut { color:var(--muted); font-size:13px; }
-  .right { text-align:right; }
-  .bigbtn { width:100%; border:none; border-radius:14px; padding:14px; font-size:16px; font-weight:700; background:var(--purple); color:#fff; cursor:pointer; margin-bottom:14px; }
-  ul { list-style:none; padding:0; margin:0; }
-  li { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--track); }
-  li:last-child { border-bottom:none; }
-  li .info { flex:1; min-width:0; }
-  li .note { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  li .amt { font-weight:700; }
-  li .x { width:30px; height:30px; border:none; border-radius:50%; background:var(--track); color:var(--muted); font-size:17px; cursor:pointer; }
-
-  .mask { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:flex-end; justify-content:center; z-index:30; }
-  .mask.show { display:flex; }
-  .sheet { background:var(--card); width:100%; max-width:520px; border-radius:20px 20px 0 0; padding:20px 18px calc(env(safe-area-inset-bottom) + 20px); animation:up .25s ease; }
-  @keyframes up { from { transform:translateY(100%); } to { transform:none; } }
-  .sheet h3 { margin:0; font-size:19px; }
-  .sheet .b { color:var(--muted); font-size:13px; margin:4px 0 14px; }
-  .inrow { display:flex; gap:8px; }
-  .inrow input { flex:1; min-width:0; font-size:22px; font-weight:600; padding:12px; border-radius:12px; border:1px solid var(--track); background:var(--bg); color:var(--text); }
-  .inrow .max { border:none; border-radius:12px; padding:0 18px; font-weight:700; background:var(--track); color:var(--blue); font-size:15px; cursor:pointer; }
-  .notein { width:100%; font-size:16px; padding:12px; border-radius:12px; border:1px solid var(--track); background:var(--bg); color:var(--text); margin-top:8px; }
-  .flabel { font-size:12px; color:var(--muted); margin:10px 0 -4px 2px; }
-  .btns { display:flex; gap:8px; margin-top:12px; }
-  .btns button { flex:1; border:none; border-radius:12px; padding:13px; font-size:16px; font-weight:600; cursor:pointer; }
-  .save { background:var(--blue); color:#fff; }
-  .cancel { background:var(--track); color:var(--text); }
-  .del { background:none; color:var(--red); border:none; width:100%; padding:12px; font-size:15px; margin-top:4px; cursor:pointer; }
-  .foot { display:flex; justify-content:center; gap:6px; flex-wrap:wrap; }
-  .foot button { border:none; background:none; color:var(--blue); font-size:14px; padding:8px; cursor:pointer; }
-  .foot .recapBtn { background:var(--card); border-radius:20px; padding:10px 16px; font-weight:700; }
-
-  .recap { position:fixed; inset:0; background:var(--bg); z-index:20; overflow-y:auto; display:none; -webkit-overflow-scrolling:touch; }
-  .recap.show { display:block; animation:fade .2s ease; }
-  @keyframes fade { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
-  .recap .inner { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 30px); }
-  .rc-hero { background:linear-gradient(135deg, #34c759, #30b0c7); color:#fff; }
-  .rc-hero.bad { background:linear-gradient(135deg, #ff3b30, #ff9500); }
-  .rc-hero .total-label, .rc-hero .sub { color:rgba(255,255,255,.85); }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
-  .stat { background:var(--card); border-radius:16px; padding:14px; }
-  .stat .v { font-size:18px; font-weight:700; margin:4px 0 2px; }
-  .empty { text-align:center; color:var(--muted); padding:30px 10px; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f3f5f8;color:#1d2433;
+       padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);user-select:none;-webkit-user-select:none}
+  .wrap{max-width:520px;margin:0 auto;padding:14px 14px 30px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  h1{font-size:22px;margin:0}
+  .sub{font-size:12px;color:#6b7385}
+  .btn{border:none;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:600;background:#e6eaf1;color:#1d2433;cursor:pointer}
+  .btn.primary{background:#2563eb;color:#fff}
+  .btn.green{background:#16a34a;color:#fff}
+  .btn.red{background:#fee2e2;color:#b91c1c}
+  .btn.small{padding:7px 11px;font-size:13px}
+  .card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .datenav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .datenav .d{font-weight:700;font-size:16px;text-align:center;flex:1}
+  .tabs{display:flex;background:#e6eaf1;border-radius:12px;padding:3px;margin-bottom:12px}
+  .tabs button{flex:1;border:none;background:none;padding:8px;font-size:14px;font-weight:600;border-radius:10px;color:#4b5366}
+  .tabs button.on{background:#fff;color:#1d2433;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+  .big{font-size:28px;font-weight:800}
+  .total{height:10px;background:#e6eaf1;border-radius:6px;overflow:hidden;margin-top:8px}
+  .total div{height:100%}
+  .bars{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+  .col{display:flex;flex-direction:column;align-items:center}
+  .bar{width:100%;height:130px;background:#e6eaf1;border-radius:8px;position:relative;overflow:hidden}
+  .bar .f{position:absolute;bottom:0;left:0;right:0}
+  .bar.over{outline:2px solid #dc2626}
+  .nm{font-size:9.5px;text-align:center;line-height:1.15;margin-top:4px;min-height:22px;font-weight:600}
+  .amt{font-size:9.5px;color:#6b7385;min-height:12px}
+  .amt.overamt{color:#dc2626;font-weight:700}
+  .tick,.plus{width:100%;border:none;border-radius:8px;padding:7px 0;font-size:15px;font-weight:700;margin-top:4px;background:#e6eaf1;color:#4b5366}
+  .tick.done{background:#16a34a;color:#fff}
+  .green{color:#16a34a}.orange{color:#ea580c}.redt{color:#dc2626}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #eef0f4;font-size:14px}
+  .row:last-child{border-bottom:none}
+  .muted{color:#6b7385;font-size:13px}
+  .foot{display:flex;gap:8px}
+  .foot .btn{flex:1}
+  .modalbg{position:fixed;inset:0;background:rgba(15,20,30,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+  .modalbg.show{display:flex}
+  .modal{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto}
+  .modal h3{margin:0 0 4px}
+  input{font-size:16px;width:100%;padding:12px;border:1px solid #d5dae3;border-radius:12px;margin-top:8px;user-select:text;-webkit-user-select:text}
+  .inrow{display:flex;gap:8px;align-items:flex-end}
+  .inrow input{flex:1}
+  .mbtns{display:flex;gap:8px;margin-top:12px}
+  .mbtns .btn{flex:1}
+  .notice{text-align:center;padding:40px 16px}
+  .notice .big{font-size:24px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:6px 4px;border-bottom:1px solid #eef0f4;text-align:right}
+  th:first-child,td:first-child{text-align:left}
 </style>
 </head>
 <body>
+<div class="wrap" id="app"></div>
 
-<div class="top">
-  <div>
-    <div class="title" id="title">Weekdays</div>
-    <div class="date" id="date"></div>
-  </div>
-  <button class="mode" id="modeBtn">Weekend ›</button>
-</div>
-
-<div class="viewport">
-  <div class="pager" id="pager">
-
-    <!-- ===== WEEKDAY PAGE ===== -->
-    <div class="page">
-      <div class="mnav" id="dNav">
-        <button id="dPrev">‹</button>
-        <div class="lbl" id="dLabel"></div>
-        <button id="dNext">›</button>
-      </div>
-      <div class="tabs">
-        <button data-p="day" class="on">Day</button>
-        <button data-p="week">Week</button>
-        <button data-p="month">Month</button>
-      </div>
-      <section class="card">
-        <div class="total-label" id="totalLabel"></div>
-        <div class="total" id="total"></div>
-        <div class="hbar"><div id="totalFill"></div></div>
-        <div class="sub" id="totalSub"></div>
-      </section>
-      <section class="card">
-        <div class="bars" id="bars"></div>
-      </section>
-    </div>
-
-    <!-- ===== WEEKEND PAGE ===== -->
-    <div class="page">
-      <section class="card wk-hero">
-        <div class="total-label">Weekend budget left</div>
-        <div class="total" id="wTotal"></div>
-        <div class="hbar"><div id="wFill"></div></div>
-        <div class="sub" id="wSub"></div>
-      </section>
-      <button class="bigbtn" id="wAddBtn">+ Add weekend expense</button>
-      <section class="card">
-        <h2>Weekend expenses this week</h2>
-        <ul id="wList"></ul>
-      </section>
-      <section class="card">
-        <h2>This weekend's budget</h2>
-        <div id="wSavings"></div>
-        <div class="small" style="margin-top:8px">Tap a day to view or fix it.</div>
-      </section>
-    </div>
-
-  </div>
-</div>
-
-<div class="foot">
-  <button class="recapBtn" id="recapBtn">📊 Monthly recap</button>
-  <button id="exportBtn">Export all to CSV</button>
-</div>
-
-<!-- ===== MONTHLY RECAP SCREEN ===== -->
-<div class="recap" id="recap">
-  <div class="inner">
-    <div class="top">
-      <div class="title">Monthly recap</div>
-      <button class="mode" id="rClose">Done</button>
-    </div>
-    <div class="mnav">
-      <button id="rPrev">‹</button>
-      <div class="lbl" id="rMonthLabel"></div>
-      <button id="rNext">›</button>
-    </div>
-    <div id="rBody"></div>
-  </div>
-</div>
-
-<!-- Weekday item sheet -->
-<div class="mask" id="mask">
-  <div class="sheet">
-    <h3 id="sTitle"></h3>
-    <div class="b" id="sBudget"></div>
-    <div class="inrow">
-      <input id="sAmt" type="number" inputmode="numeric" placeholder="Enter amount">
-      <button class="max" id="sMax">MAX</button>
-    </div>
-    <div class="btns">
-      <button class="cancel" id="sCancel">Cancel</button>
-      <button class="save" id="sSave">Save</button>
-    </div>
-    <button class="del" id="sDel">Delete this entry</button>
-  </div>
-</div>
-
-<!-- Weekend expense sheet -->
-<div class="mask" id="wMask">
-  <div class="sheet">
-    <h3>Weekend expense</h3>
-    <div class="b" id="wAvail"></div>
-    <div class="inrow">
-      <input id="wAmt" type="number" inputmode="numeric" placeholder="Enter amount">
-      <button class="max" id="wMax">MAX</button>
-    </div>
-    <input id="wNote" class="notein" type="text" placeholder="What for? (optional)">
-    <div class="flabel">Date</div>
-    <input id="wDate" class="notein" type="date">
-    <div class="btns">
-      <button class="cancel" id="wCancel">Cancel</button>
-      <button class="save" id="wSave">Save</button>
-    </div>
-  </div>
-</div>
-
-<script>
-  // ===== Your daily items (edit names/amounts here) =====
-  const ITEMS = [
-    { id:'krl1',   name:'KRL Berangkat', budget:5000  },
-    { id:'angkot', name:'Angkot',        budget:7000  },
-    { id:'siang',  name:'Makan Siang',   budget:35000 },
-    { id:'snack',  name:'Snack Sore',    budget:35000 },
-    { id:'mrt',    name:'MRT Pulang',    budget:5000  },
-    { id:'krl2',   name:'KRL Pulang',    budget:5000  },
-    { id:'parkir', name:'Tap Parkir',    budget:8000  },
-    { id:'malam',  name:'Makan Malam',   budget:50000 },
-  ];
-  // true = overspending also carries to next weekend; false = only savings carry over
-  const CARRY_DEBT = true;
-  const DAILY_TOTAL = ITEMS.reduce((s, i) => s + i.budget, 0);
-
-  const KEY = 'dailyBudget.v1';
-  const data = JSON.parse(localStorage.getItem(KEY) || '{}');
-  data.records = data.records || {};
-  data.weekend = data.weekend || {};
-  const save = () => localStorage.setItem(KEY, JSON.stringify(data));
-  const $ = id => document.getElementById(id);
-  const rp = n => 'Rp ' + Math.round(n).toLocaleString('en-US');
-  const short = n => { const a = Math.abs(n), s = n < 0 ? '-' : '';
-    return a >= 1000 ? s + (Math.round(a / 100) / 10) + 'k' : s + a; };
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const clamp = p => Math.max(0, Math.min(100, p));
-  const keyOf = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-  const dateOf = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-  const todayKey = () => keyOf(new Date());
-  const monthKey = () => todayKey().slice(0, 7);
-  const mondayOf = d => { const m = new Date(d); m.setHours(0,0,0,0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
-  const weekKey = () => keyOf(mondayOf(new Date()));
-  const fmtDay = d => d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
-
-  // ----- Selected day (null = follow today) -----
-  let viewKey = null;
-  const vKey = () => viewKey || todayKey();
-  const isToday = () => vKey() === todayKey();
-  const dayRec = () => data.records[vKey()] || {};
-  const setDay = (id, v) => {
-    const k = vKey(); data.records[k] = data.records[k] || {};
-    if (v == null) delete data.records[k][id]; else data.records[k][id] = v;
-    if (!Object.keys(data.records[k]).length) delete data.records[k];
-    save(); render();
-  };
-  const sheetOpen = () => $('mask').classList.contains('show') || $('wMask').classList.contains('show') || $('recap').classList.contains('show');
-
-  let period = 'day', current = null, mode = 'weekday';
-
-  // ---------- Weekday logic ----------
-  function range(p) {
-    const s = dateOf(vKey()); const e = new Date(s);
-    if (p === 'day')   e.setDate(s.getDate() + 1);
-    if (p === 'week')  { s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); e.setTime(s.getTime()); e.setDate(s.getDate() + 7); }
-    if (p === 'month') { s.setDate(1); e.setTime(s.getTime()); e.setMonth(s.getMonth() + 1); }
-    return [s, e];
-  }
-  function workdays(p) {
-    if (p === 'day') return 1;
-    const [s, e] = range(p); let n = 0;
-    for (const d = new Date(s); d < e; d.setDate(d.getDate() + 1)) { const w = d.getDay(); if (w >= 1 && w <= 5) n++; }
-    return n;
-  }
-  function spent(id, p) {
-    const [s, e] = range(p); let sum = 0;
-    for (const k in data.records) {
-      const dt = dateOf(k);
-      if (dt >= s && dt < e && data.records[k][id] != null) sum += data.records[k][id];
-    }
-    return sum;
-  }
-  const color = pct => pct > 50 ? 'var(--green)' : pct > 20 ? 'var(--orange)' : 'var(--red)';
-
-  function renderNav() {
-    const past = !isToday();
-    $('dNav').classList.toggle('past', past);
-    $('dLabel').innerHTML = past
-      ? fmtDay(dateOf(vKey())) + '<span class="hint">Editing past day · tap to return to today</span>'
-      : 'Today';
-    $('dNext').disabled = !past;
-  }
-  function shiftDay(step) {
-    const d = dateOf(vKey()), t = dateOf(todayKey());
-    do { d.setDate(d.getDate() + step); } while (d.getDay() === 0 || d.getDay() === 6);
-    viewKey = d >= t ? null : keyOf(d);
-    render();
-  }
-  $('dPrev').onclick = () => shiftDay(-1);
-  $('dNext').onclick = () => shiftDay(1);
-  $('dLabel').onclick = () => { viewKey = null; render(); };
-
-  function renderWeekday() {
-    renderNav();
-    const days = workdays(period), rec = dayRec();
-    let totB = 0, totS = 0;
-    $('bars').innerHTML = ITEMS.map(it => {
-      const b = it.budget * days, s = spent(it.id, period), rem = b - s;
-      totB += b; totS += s;
-      const pct = b > 0 ? clamp(rem / b * 100) : 0;
-      const v = rec[it.id], done = v != null;
-      return `<div class="col">
-        <div class="val" style="color:${rem < 0 ? 'var(--red)' : 'inherit'}">${short(rem)}</div>
-        <div class="vtrack"><div class="vfill" style="height:${pct}%;background:${color(pct)}"></div></div>
-        <div class="name">${it.name}</div>
-        <button class="btn ${done ? 'done' : ''}" data-act="check" data-id="${it.id}">✓</button>
-        <button class="btn" data-act="plus" data-id="${it.id}">+</button>
-        <div class="paid ${done && v > it.budget ? 'over' : ''}">${done ? short(v) : ''}</div>
-      </div>`;
-    }).join('');
-
-    document.querySelectorAll('.btn').forEach(btn => btn.onclick = () => {
-      const it = ITEMS.find(x => x.id === btn.dataset.id);
-      if (btn.dataset.act === 'check') setDay(it.id, dayRec()[it.id] != null ? null : it.budget);
-      else openSheet(it);
-    });
-
-    const d = dateOf(vKey());
-    const labels = isToday()
-      ? { day:'Remaining today', week:'Remaining this week', month:'Remaining this month' }
-      : { day:'Remaining on ' + fmtDay(d),
-          week:'Remaining in week of ' + mondayOf(d).toLocaleDateString('en-GB', { day:'numeric', month:'short' }),
-          month:'Remaining in ' + d.toLocaleDateString('en-GB', { month:'long', year:'numeric' }) };
-    const rem = totB - totS, pct = totB > 0 ? clamp(rem / totB * 100) : 0;
-    $('totalLabel').textContent = labels[period];
-    $('total').textContent = rem >= 0 ? rp(rem) : 'Over by ' + rp(-rem);
-    $('total').style.color = rem < 0 ? 'var(--red)' : 'inherit';
-    $('totalFill').style.width = pct + '%';
-    $('totalFill').style.background = color(pct);
-    $('totalSub').textContent = 'Spent ' + rp(totS) + ' of ' + rp(totB) + (period !== 'day' ? ' · ' + days + ' working days' : '');
-  }
-
-  // ---------- Weekend logic (with carry-over) ----------
-  function savingsFor(mon) {
-    const now = dateOf(todayKey());
-    const days = []; let total = 0;
-    for (let i = 0; i < 5; i++) {
-      const d = new Date(mon); d.setDate(mon.getDate() + i);
-      const rec = data.records[keyOf(d)];
-      let status, val = null;
-      if (d > now) status = 'future';
-      else if (!rec || !Object.keys(rec).length) status = 'none';
-      else {
-        val = DAILY_TOTAL - Object.values(rec).reduce((a, b) => a + b, 0);
-        total += val;
-        status = d.getTime() === now.getTime() ? 'today' : 'done';
-      }
-      days.push({ d, status, val });
-    }
-    return { days, total };
-  }
-  const wkSpentOf = wk => (data.weekend[wk] || []).reduce((s, e) => s + e.amount, 0);
-
-  function weekendState() {
-    const cur = mondayOf(new Date());
-    const keys = Object.keys(data.records).concat(Object.keys(data.weekend)).sort();
-    let carry = 0;
-    if (keys.length) {
-      for (const m = mondayOf(dateOf(keys[0])); m < cur; m.setDate(m.getDate() + 7)) {
-        const bal = carry + savingsFor(m).total - wkSpentOf(keyOf(m));
-        carry = CARRY_DEBT ? bal : Math.max(0, bal);
-      }
-    }
-    const s = savingsFor(cur), sp = wkSpentOf(keyOf(cur)), budget = carry + s.total;
-    return { carry, days: s.days, saved: s.total, spent: sp, budget, left: budget - sp };
-  }
-  const weekendList = () => data.weekend[weekKey()] || [];
-  const signed = v => `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${rp(Math.abs(v))}</span>`;
-
-  function renderWeekend() {
-    const w = weekendState();
-    $('wTotal').textContent = w.left >= 0 ? rp(w.left) : 'Over by ' + rp(-w.left);
-    $('wFill').style.width = (w.budget > 0 ? clamp(w.left / w.budget * 100) : 0) + '%';
-    $('wSub').textContent = 'Spent ' + rp(w.spent) + ' of ' + rp(w.budget);
-
-    const DN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-    $('wSavings').innerHTML =
-      `<div class="srow"><span>Carried from last week</span>${signed(w.carry)}</div>` +
-      w.days.map((x, i) => {
-        const dl = x.d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
-        let right;
-        if (x.status === 'future') right = '<span class="mut">Upcoming</span>';
-        else if (x.status === 'none') right = '<span class="mut">Not logged</span>';
-        else right = signed(x.val) + (x.status === 'today' ? ' <span class="small">so far</span>' : '');
-        const tap = x.status !== 'future';
-        return `<div class="srow ${tap ? 'tap' : ''}" ${tap ? `data-k="${keyOf(x.d)}"` : ''}>
-                  <span>${DN[i]} <span class="small">${dl}</span></span>
-                  <span>${right}${tap ? '<span class="go">›</span>' : ''}</span></div>`;
-      }).join('') +
-      `<div class="srow sum"><span>Weekend budget</span><span class="${w.budget >= 0 ? 'pos' : 'neg'}">${rp(w.budget)}</span></div>`;
-
-    $('wSavings').querySelectorAll('.tap').forEach(r => r.onclick = () => {
-      const k = r.dataset.k;
-      viewKey = k === todayKey() ? null : k;
-      setMode('weekday'); render(); window.scrollTo(0, 0);
-    });
-
-    const list = weekendList(), ul = $('wList');
-    if (!list.length) { ul.innerHTML = '<li class="mut">No weekend expenses yet.</li>'; return; }
-    ul.innerHTML = list.slice().sort((a, b) => b.ts - a.ts).map(e => {
-      const d = new Date(e.ts);
-      return `<li><div class="info"><div class="note">${esc(e.note || 'Expense')}</div><div class="small">${fmtDay(d)}</div></div>
-              <span class="amt">${rp(e.amount)}</span><button class="x" data-id="${e.id}">×</button></li>`;
-    }).join('');
-    ul.querySelectorAll('.x').forEach(b => b.onclick = () => {
-      if (!confirm('Delete this expense?')) return;
-      data.weekend[weekKey()] = weekendList().filter(e => e.id !== b.dataset.id);
-      save(); render();
-    });
-  }
-
-  function render() {
-    $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-    renderWeekday();
-    renderWeekend();
-  }
-
-  // ---------- Monthly recap ----------
-  let rYear, rMon;
-
-  function monthData(y, m) {
-    const prefix = y + '-' + String(m + 1).padStart(2, '0') + '-';
-    const days = Object.keys(data.records).filter(k => k.startsWith(prefix) && Object.keys(data.records[k]).length).sort();
-    const items = ITEMS.map(it => {
-      let s = 0, n = 0;
-      days.forEach(k => { const v = data.records[k][it.id]; if (v != null) { s += v; n++; } });
-      return { it, spent: s, uses: n, budget: it.budget * days.length };
-    });
-    const wdSpent = items.reduce((s, x) => s + x.spent, 0);
-    const wdBudget = DAILY_TOTAL * days.length;
-    const weekend = [];
-    Object.values(data.weekend).forEach(list => list.forEach(e => { if (keyOf(new Date(e.ts)).startsWith(prefix)) weekend.push(e); }));
-    weekend.sort((a, b) => a.ts - b.ts);
-    const wkSpent = weekend.reduce((s, e) => s + e.amount, 0);
-    return { prefix, days, items, wdSpent, wdBudget, weekend, wkSpent, net: wdBudget - wdSpent - wkSpent };
-  }
-
-  function renderRecap() {
-    const label = new Date(rYear, rMon, 1).toLocaleDateString('en-GB', { month:'long', year:'numeric' });
-    $('rMonthLabel').textContent = label;
-    const now = new Date();
-    $('rNext').disabled = rYear > now.getFullYear() || (rYear === now.getFullYear() && rMon >= now.getMonth());
-
-    const r = monthData(rYear, rMon);
-    if (!r.days.length && !r.weekend.length) {
-      $('rBody').innerHTML = `<div class="card empty">No expenses recorded in ${label}.</div>`;
-      return;
-    }
-    const saved = r.wdBudget - r.wdSpent;
-    const itemRows = r.items.map(x => {
-      const diff = x.budget - x.spent;
-      const diffTxt = x.uses === 0 ? '<span class="small">Not used</span>'
-        : `<span class="small ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? rp(diff) + ' under' : rp(-diff) + ' over'}</span>`;
-      return `<div class="srow"><span>${x.it.name}<br><span class="small">Used ${x.uses}× of ${r.days.length} days</span></span>
-              <span class="right"><b>${rp(x.spent)}</b><br>${diffTxt}</span></div>`;
-    }).join('');
-    const wkRows = r.weekend.length ? r.weekend.map(e =>
-      `<li><div class="info"><div class="note">${esc(e.note || 'Expense')}</div><div class="small">${fmtDay(new Date(e.ts))}</div></div><span class="amt">${rp(e.amount)}</span></li>`
-    ).join('') : '<li class="mut">No weekend expenses.</li>';
-
-    $('rBody').innerHTML = `
-      <section class="card rc-hero ${r.net < 0 ? 'bad' : ''}">
-        <div class="total-label">${r.net >= 0 ? 'Saved this month' : 'Overspent this month'}</div>
-        <div class="total">${rp(Math.abs(r.net))}</div>
-        <div class="sub">Weekday savings ${rp(saved)} − weekend spending ${rp(r.wkSpent)}</div>
-      </section>
-      <div class="grid">
-        <div class="stat"><div class="small">Weekday spending</div><div class="v">${rp(r.wdSpent)}</div>
-          <div class="small">of ${rp(r.wdBudget)} · ${r.days.length} days logged</div></div>
-        <div class="stat"><div class="small">Weekend spending</div><div class="v">${rp(r.wkSpent)}</div>
-          <div class="small">${r.weekend.length} expense${r.weekend.length === 1 ? '' : 's'}</div></div>
-      </div>
-      <section class="card"><h2>By item</h2>${itemRows}</section>
-      <section class="card"><h2>Weekend expenses</h2><ul>${wkRows}</ul></section>
-      <button class="bigbtn" id="rExport">Export ${label} (CSV)</button>`;
-    $('rExport').onclick = () => exportCSV(r.prefix, 'expenses-' + r.prefix.slice(0, 7) + '.csv');
-  }
-
-  function openRecap(y, m) {
-    const now = new Date();
-    rYear = y ?? now.getFullYear(); rMon = m ?? now.getMonth();
-    renderRecap();
-    $('recap').classList.add('show');
-    $('recap').scrollTop = 0;
-  }
-  $('recapBtn').onclick = () => openRecap();
-  $('rClose').onclick = () => $('recap').classList.remove('show');
-  $('rPrev').onclick = () => { rMon--; if (rMon < 0) { rMon = 11; rYear--; } renderRecap(); };
-  $('rNext').onclick = () => { rMon++; if (rMon > 11) { rMon = 0; rYear++; } renderRecap(); };
-
-  function checkNewMonth() {
-    const cm = monthKey();
-    if (data.lastMonth && data.lastMonth !== cm) {
-      const [y, m] = data.lastMonth.split('-').map(Number);
-      const r = monthData(y, m - 1);
-      if (r.days.length || r.weekend.length) openRecap(y, m - 1);
-    }
-    data.lastMonth = cm; save();
-  }
-
-  // ---------- Mode switching (button + swipe) ----------
-  function setMode(m) {
-    mode = m;
-    $('pager').style.transform = m === 'weekend' ? 'translateX(-50%)' : 'none';
-    $('modeBtn').textContent = m === 'weekend' ? '‹ Weekdays' : 'Weekend ›';
-    $('title').textContent = m === 'weekend' ? 'Weekend 🌴' : 'Weekdays';
-  }
-  $('modeBtn').onclick = () => setMode(mode === 'weekend' ? 'weekday' : 'weekend');
-
-  let tx = 0, ty = 0;
-  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive:true });
-  document.addEventListener('touchend', e => {
-    if (sheetOpen()) return;
-    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) setMode(mode === 'weekend' ? 'weekday' : 'weekend');
-  }, { passive:true });
-
-  // ---------- Weekday sheet ----------
-  function openSheet(it) {
-    current = it;
-    const v = dayRec()[it.id];
-    $('sTitle').textContent = it.name + (isToday() ? '' : ' · ' + fmtDay(dateOf(vKey())));
-    $('sBudget').textContent = 'Budget ' + rp(it.budget);
-    $('sAmt').value = v ?? '';
-    $('sDel').style.display = v != null ? 'block' : 'none';
-    $('mask').classList.add('show');
-    setTimeout(() => $('sAmt').focus(), 250);
-  }
-  const closeSheet = () => { $('mask').classList.remove('show'); $('sAmt').blur(); current = null; };
-  $('sMax').onclick = () => { setDay(current.id, current.budget); closeSheet(); };
-  $('sSave').onclick = () => {
-    const v = parseFloat($('sAmt').value);
-    if ($('sAmt').value === '' || !(v >= 0)) { alert('Enter an amount or tap MAX.'); return; }
-    setDay(current.id, v); closeSheet();
-  };
-  $('sDel').onclick = () => { setDay(current.id, null); closeSheet(); };
-  $('sCancel').onclick = closeSheet;
-  $('mask').onclick = e => { if (e.target === $('mask')) closeSheet(); };
-
-  // ---------- Weekend sheet ----------
-  $('wAddBtn').onclick = () => {
-    $('wAmt').value = ''; $('wNote').value = '';
-    $('wDate').value = todayKey(); $('wDate').max = todayKey();
-    $('wAvail').textContent = 'Available ' + rp(Math.max(0, weekendState().left));
-    $('wMask').classList.add('show');
-    setTimeout(() => $('wAmt').focus(), 250);
-  };
-  const closeW = () => { $('wMask').classList.remove('show'); $('wAmt').blur(); $('wNote').blur(); };
-  $('wMax').onclick = () => { $('wAmt').value = Math.max(0, weekendState().left); };
-  $('wSave').onclick = () => {
-    const v = parseFloat($('wAmt').value);
-    if (!(v > 0)) { alert('Enter an amount above 0.'); return; }
-    const dk = $('wDate').value || todayKey();
-    if (dk > todayKey()) { alert('Date cannot be in the future.'); return; }
-    const d = dateOf(dk);
-    const ts = dk === todayKey() ? Date.now() : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime();
-    const wk = keyOf(mondayOf(d));
-    data.weekend[wk] = data.weekend[wk] || [];
-    data.weekend[wk].push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), amount: v, note: $('wNote').value.trim(), ts });
-    save(); render(); closeW();
-    if (wk !== weekKey()) alert('Saved to the week of ' + dateOf(wk).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + '. Carry-over updated.');
-  };
-  $('wCancel').onclick = closeW;
-  $('wMask').onclick = e => { if (e.target === $('wMask')) closeW(); };
-
-  // ---------- Tabs & export ----------
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on'));
-    b.classList.add('on'); period = b.dataset.p; render();
-  });
-
-  function exportCSV(prefix, filename) {
-    const rows = [['Date', 'Item', 'Budget', 'Spent']];
-    Object.keys(data.records).filter(k => k.startsWith(prefix)).sort().forEach(k => ITEMS.forEach(it => {
-      if (data.records[k][it.id] != null) rows.push([k, it.name, it.budget, data.records[k][it.id]]);
-    }));
-    Object.keys(data.weekend).sort().forEach(wk => data.weekend[wk].forEach(e => {
-      const d = keyOf(new Date(e.ts));
-      if (d.startsWith(prefix)) rows.push([d, '"Weekend: ' + (e.note || 'Expense').replace(/"/g, '""') + '"', '', e.amount]);
-    }));
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type:'text/csv' }));
-    a.download = filename; a.click();
-  }
-  $('exportBtn').onclick = () => exportCSV('', 'expenses-all.csv');
-
-  // ---------- Start ----------
-  let lastDay = todayKey();
-  render();
-  const dow = new Date().getDay();
-  setMode(dow === 0 || dow === 6 ? 'weekend' : 'weekday');
-  checkNewMonth();
-  setInterval(() => {
-    if (todayKey() !== lastDay) { lastDay = todayKey(); render(); checkNewMonth(); }
-  }, 60000);
-</script>
-</body>
-</html>
+<!-- Item amount pop-up -->
+<div class="modalbg" id="itemModal
